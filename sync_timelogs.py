@@ -33,7 +33,10 @@ def distribute_incomplete(incomplete, complete, logf):
 
 def update_tempo(timelogs, logf):
     """ Update Jira """
-    tempo_driver = JiraTempoTimelogsDriver(config("JIRA_URL"))
+    tempo_driver = JiraTempoTimelogsDriver(
+        config("JIRA_URL"),
+        proxy_api_key=config("JIRA_PROXY_API_KEY", default=None),
+    )
     tempo_driver.login(config("JIRA_USER"), config("JIRA_PASSWORD"))
     logf("\n---\n")
     for timelog in grouped:

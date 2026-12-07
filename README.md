@@ -17,6 +17,9 @@ TOGGL_TOKEN=
 JIRA_URL=
 JIRA_USER=
 JIRA_PASSWORD=
+# Optional: sent as an X-Api-Key header on every Jira request,
+# for a proxy that sits in front of Jira
+JIRA_PROXY_API_KEY=
 ```
 You'll need to get your Toggl API token from the account settings.
 Add `JIRA_URL` without a trailing slash.

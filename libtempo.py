@@ -10,9 +10,13 @@ ENDPOINTS = {
 
 
 class JiraTempoTimelogsDriver:
-    def __init__(self, jira_url):
+    def __init__(self, jira_url, proxy_api_key=None):
         self.jira_url = jira_url
         self.session = requests.Session()
+        if proxy_api_key:
+            # Sent on every request, for a proxy in front of Jira that
+            # requires its own API key on top of the normal Jira login.
+            self.session.headers["X-Api-Key"] = proxy_api_key
         self.username = ""
 
     def get_url(self, endpoint):
@@ -27,9 +31,13 @@ class JiraTempoTimelogsDriver:
             },
         )
         # print the html returned or something more intelligent to see if it's a successful login page.
-        response = json.loads(request.text)
+        try:
+            response = json.loads(request.text)
+        except json.JSONDecodeError as exc:
+            print(request.text[:300])
+            raise RuntimeError("Failed to log in.") from exc
         if not response.get("loginSucceeded"):
-            raise "Failed to log in."
+            raise RuntimeError("Failed to log in.")
 
         self.username = username
 
