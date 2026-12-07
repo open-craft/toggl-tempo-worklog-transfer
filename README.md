@@ -5,34 +5,49 @@ My workflow is this: I use the description field as normally and add the ticket 
 Additionaly, I add a DD or FF flag to signal when work was done for those roles, but I'm not using that yet.
 
 ## How to use
-1. Create a venv and install requirements with
+1. Install the prerequisites:
+   - [uv](https://docs.astral.sh/uv/), e.g. `brew install uv`
+   - [Varlock](https://varlock.dev/), e.g. `brew install dmno-dev/tap/varlock`
+   - Optional, to pull secrets from 1Password: the [1Password CLI](https://developer.1password.com/docs/cli/)
+     (`brew install 1password-cli`) with "Integrate with 1Password CLI" enabled in the desktop app
+     (or set `OP_TOKEN` to a service account token instead).
+
+2. Install Python 3.13 and the dependencies into `.venv`:
 ```
-pip install -r requirements.txt
+uv sync
 ```
 
-2. Set up a `.env` file with these variables:
+3. Configure your settings. The variables are declared in [`.env.schema`](.env.schema), which is committed.
+   Put your values in `.env.local` (gitignored), either as literals or as references to where the
+   secret lives, so that no secrets are stored on disk:
 ```
-TOGGL_TOKEN=
+cp .env.local.example .env.local
+```
+```
+JIRA_URL=https://jira.example.com
+JIRA_USER=myusername
+TOGGL_TOKEN=op(op://Private/Toggl/api-token)
+JIRA_PASSWORD=op(op://Private/Jira/password)
+# Optional: sent as an X-Api-Key header on every Jira request, for a proxy that sits in front of Jira
+JIRA_PROXY_API_KEY=op("op://Private/Jira proxy/api-key")
+```
+   Besides 1Password's `op(...)`, you can use `keychain("service-name")` for the macOS Keychain,
+   ``exec(`some-cli get secret`)`` for any other tool, or one of the other
+   [Varlock plugins](https://varlock.dev/plugins/) (Bitwarden, Proton Pass, pass, ...).
+   You'll need to get your Toggl API token from the account settings.
+   Add `JIRA_URL` without a trailing slash.
 
-JIRA_URL=
-JIRA_USER=
-JIRA_PASSWORD=
-# Optional: sent as an X-Api-Key header on every Jira request,
-# for a proxy that sits in front of Jira
-JIRA_PROXY_API_KEY=
+   Check that everything resolves (secrets are redacted in the output):
 ```
-You'll need to get your Toggl API token from the account settings.
-Add `JIRA_URL` without a trailing slash.
-
-3. Change this line on `sync_timelogs.py` to set the number of days you want to sync:
-```
-timelogs = toggl_driver.get_timelogs_last_n_days(1)
+varlock load
 ```
 
 4. Run it:
 ```
-python sync_timelogs.py
+varlock run -- uv run sync_timelogs.py -v
 ```
+   The first time, pass a start date with `-s YYYY-MM-DD`; after that it continues from the last sync.
+   Use `-n` for a dry run, `-d` to distribute untagged time across tickets, and `-h` for all options.
 
 ## Warning
 This is still on early work, so if it hits any error, it'll probably stop.

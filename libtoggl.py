@@ -1,15 +1,12 @@
 import re
 from datetime import datetime, timedelta, timezone
 
-from toggl.TogglPy import Toggl, Endpoints
-from urllib.parse import urlencode
-from datetime import datetime, timedelta, timezone
+import requests
 
 
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S+00:00"
 ISSUE_REGEX = re.compile(r"[A-Z]{2,7}-\d{1,6}")
-TOGGL_API_BASE_URL = "https://api.track.toggl.com/api/v8/"
-TOGGL_TIMELOGS_URL = TOGGL_API_BASE_URL + "time_entries"
+TOGGL_TIMELOGS_URL = "https://api.track.toggl.com/api/v9/me/time_entries"
 
 
 class Timelog(object):
@@ -24,9 +21,9 @@ class Timelog(object):
 
 class TogglTimesheets:
     def __init__(self, api_key):
-        # create a Toggl object and set our API key
-        self.toggl = Toggl()
-        self.toggl.setAPIKey(api_key)
+        self.session = requests.Session()
+        # Toggl uses HTTP basic auth with the API token as the username
+        self.session.auth = (api_key, "api_token")
 
     def _get_raw_timelogs(self, start_date=None, end_date=None):
         # Add filters
@@ -36,13 +33,13 @@ class TogglTimesheets:
         if end_date:
             params["end_date"] = end_date
 
-        return self.toggl.request("https://api.track.toggl.com/api/v9/me/time_entries", parameters=params)
+        response = self.session.get(TOGGL_TIMELOGS_URL, params=params, timeout=30)
+        response.raise_for_status()
+        return response.json()
 
     def _get_raw_timelogs_last_n_days(self, n_days):
         last_n_days = datetime.now(timezone.UTC) - timedelta(days=n_days)
-        last_n_days_str = last_n_days.replace(
-            microsecond=0, tzinfo=timezone.utc
-        ).isoformat()
+        last_n_days_str = last_n_days.replace(microsecond=0, tzinfo=timezone.utc).isoformat()
         return self._get_raw_timelogs(start_date=last_n_days_str)
 
     @staticmethod
@@ -71,7 +68,7 @@ class TogglTimesheets:
             if possible:
                 # TODO Dividing to multiple tickets
                 ticket = possible[0]
-                desc = re.sub(r'\[?%s\]?' % ticket, '', raw["description"])
+                desc = re.sub(r"\[?%s\]?" % ticket, "", raw["description"])
                 raw["description"] = desc.strip()
 
         if "description" not in raw:
@@ -110,14 +107,10 @@ class TogglTimesheets:
         return result
 
     def get_timelogs(self, start_date, end_date):
-        start_date_str = start_date.replace(
-            microsecond=0, tzinfo=timezone.utc
-        ).isoformat()
+        start_date_str = start_date.replace(microsecond=0, tzinfo=timezone.utc).isoformat()
         end_date_str = end_date.replace(microsecond=0, tzinfo=timezone.utc).isoformat()
 
-        raw_logs = self._get_raw_timelogs(
-            start_date=start_date_str, end_date=end_date_str
-        )
+        raw_logs = self._get_raw_timelogs(start_date=start_date_str, end_date=end_date_str)
 
         result = {
             "complete": list(),

@@ -112,9 +112,7 @@ class JiraTempoTimelogsDriver:
             "comment": timelog.description,
         }
 
-        response = self.session.post(
-            self.get_url("worklogs") + timelog.ticket, data=payload
-        )
+        response = self.session.post(self.get_url("worklogs") + timelog.ticket, data=payload)
         response_details = response.content.decode("UTF-8")
 
         if 'valid="true"' in response_details:
