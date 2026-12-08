@@ -1,7 +1,12 @@
+# Environment / secrets: only .env.schema is committed
 .env
+.env.local
+.env.*.local
+
 .envrc
 
 *__pycache__*
+.venv
 venv
 
 .magicindex.json

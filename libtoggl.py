@@ -1,18 +1,13 @@
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
-from toggl.TogglPy import Toggl, Endpoints
-from urllib.parse import urlencode
-from datetime import datetime, timedelta, timezone
+import requests
 
-
-DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%S+00:00"
 ISSUE_REGEX = re.compile(r"[A-Z]{2,7}-\d{1,6}")
-TOGGL_API_BASE_URL = "https://api.track.toggl.com/api/v8/"
-TOGGL_TIMELOGS_URL = TOGGL_API_BASE_URL + "time_entries"
+TOGGL_TIMELOGS_URL = "https://api.track.toggl.com/api/v9/me/time_entries"
 
 
-class Timelog(object):
+class Timelog:
     def __init__(self, ticket, date, time, description, ff_time, dd_time):
         self.ticket = ticket
         self.date = date
@@ -24,9 +19,9 @@ class Timelog(object):
 
 class TogglTimesheets:
     def __init__(self, api_key):
-        # create a Toggl object and set our API key
-        self.toggl = Toggl()
-        self.toggl.setAPIKey(api_key)
+        self.session = requests.Session()
+        # Toggl uses HTTP basic auth with the API token as the username
+        self.session.auth = (api_key, "api_token")
 
     def _get_raw_timelogs(self, start_date=None, end_date=None):
         # Add filters
@@ -36,14 +31,9 @@ class TogglTimesheets:
         if end_date:
             params["end_date"] = end_date
 
-        return self.toggl.request("https://api.track.toggl.com/api/v9/me/time_entries", parameters=params)
-
-    def _get_raw_timelogs_last_n_days(self, n_days):
-        last_n_days = datetime.now(timezone.UTC) - timedelta(days=n_days)
-        last_n_days_str = last_n_days.replace(
-            microsecond=0, tzinfo=timezone.utc
-        ).isoformat()
-        return self._get_raw_timelogs(start_date=last_n_days_str)
+        response = self.session.get(TOGGL_TIMELOGS_URL, params=params, timeout=30)
+        response.raise_for_status()
+        return response.json()
 
     @staticmethod
     def _parse_timelog(raw):
@@ -71,15 +61,17 @@ class TogglTimesheets:
             if possible:
                 # TODO Dividing to multiple tickets
                 ticket = possible[0]
-                desc = re.sub(r'\[?%s\]?' % ticket, '', raw["description"])
+                desc = re.sub(rf"\[?{ticket}\]?", "", raw["description"])
                 raw["description"] = desc.strip()
 
         if "description" not in raw:
             # Shouldn't exist, but alas
             raw["description"] = "NO DESCRIPTION"
 
-        start = datetime.strptime(raw["start"], DATETIME_FORMAT)
-        end = datetime.strptime(raw["stop"], DATETIME_FORMAT)
+        # Toggl returns UTC timestamps; convert to local time so that each entry is
+        # grouped and logged in Jira on the day it was worked locally.
+        start = datetime.fromisoformat(raw["start"]).astimezone()
+        end = datetime.fromisoformat(raw["stop"]).astimezone()
 
         return Timelog(
             ticket=ticket,
@@ -90,38 +82,16 @@ class TogglTimesheets:
             dd_time=dd,
         )
 
-    def get_timelogs_last_n_days(self, n_days=1):
-        raw_logs = self._get_raw_timelogs_last_n_days(n_days)
-
-        result = {
-            "complete": list(),
-            "incomplete": list(),
-        }
-        for item in raw_logs:
-            if "stop" not in item:
-                # Ignore currently running
-                continue
-            timelog = self._parse_timelog(item)
-            if timelog.ticket:
-                result["complete"].append(timelog)
-            else:
-                result["incomplete"].append(timelog)
-
-        return result
-
     def get_timelogs(self, start_date, end_date):
-        start_date_str = start_date.replace(
-            microsecond=0, tzinfo=timezone.utc
-        ).isoformat()
-        end_date_str = end_date.replace(microsecond=0, tzinfo=timezone.utc).isoformat()
+        # start_date and end_date must be timezone-aware; send them to Toggl in UTC
+        start_date_str = start_date.astimezone(UTC).replace(microsecond=0).isoformat()
+        end_date_str = end_date.astimezone(UTC).replace(microsecond=0).isoformat()
 
-        raw_logs = self._get_raw_timelogs(
-            start_date=start_date_str, end_date=end_date_str
-        )
+        raw_logs = self._get_raw_timelogs(start_date=start_date_str, end_date=end_date_str)
 
         result = {
-            "complete": list(),
-            "incomplete": list(),
+            "complete": [],
+            "incomplete": [],
         }
         for item in raw_logs:
             if "stop" not in item:
