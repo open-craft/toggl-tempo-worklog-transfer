@@ -77,20 +77,23 @@ if __name__ == "__main__":
     if args.v:
         logf = print
 
+    # All dates are timezone-aware, in the system's local timezone (override with the TZ env var).
+    # Dates given on the command line mean midnight local time.
     # Load last saved worklog if not date is supplied
     if args.s:
-        start = datetime.strptime(args.s, r"%Y-%m-%d")
+        start = datetime.strptime(args.s, r"%Y-%m-%d").astimezone()
     else:
         try:
             with open(".latest") as f:
-                start = datetime.fromtimestamp(float(f.read()))
-        except:
+                start = datetime.fromtimestamp(float(f.read())).astimezone()
+        except (OSError, ValueError):
             print('ERROR: .latest not found, run with "-s YYYY-MM-DD"')
+            sys.exit(1)
     if args.e:
-        end = datetime.strptime(args.e, r"%Y-%m-%d")
+        end = datetime.strptime(args.e, r"%Y-%m-%d").astimezone()
     else:
-        # Set end to last midnight
-        end = datetime.now().replace(hour=0, minute=0, second=0)
+        # Only sync complete days: set end to last midnight, local time
+        end = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).astimezone()
 
     # Fetch complete and incomplete timelogs
     complete, incomplete = get_timelogs(start, end)
