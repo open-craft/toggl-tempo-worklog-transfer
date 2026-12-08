@@ -2,11 +2,12 @@
 import argparse
 import os
 import sys
+from datetime import datetime
 
 import click
-from datetime import datetime
-from libtoggl import TogglTimesheets
+
 from libtempo import JiraTempoTimelogsDriver
+from libtoggl import TogglTimesheets
 
 
 def distribute_incomplete(incomplete, complete, logf):
@@ -15,7 +16,7 @@ def distribute_incomplete(incomplete, complete, logf):
     rates = [i / sum(current) for i in current]
     logf("\n---\n")
     logf("Incomplete timelogs found, distributing with rates:")
-    logf("\n".join("{} {} {}".format(t.ticket, t.description, r) for t, r in zip(complete, rates)))
+    logf("\n".join(f"{t.ticket} {t.description} {r}" for t, r in zip(complete, rates)))
     for timelog in incomplete:
         logf("Distributing {}: {}".format(timelog.time, " ".join([str(rate * timelog.time) for rate in rates])))
         for target, rate in zip(complete, rates):
@@ -31,9 +32,7 @@ def update_tempo(timelogs, logf):
     tempo_driver.login(os.environ["JIRA_USER"], os.environ["JIRA_PASSWORD"])
     logf("\n---\n")
     for timelog in grouped:
-        logf(
-            "Logging time for {}: {} ({}) ({})".format(timelog.ticket, timelog.description, timelog.date, timelog.time)
-        )
+        logf(f"Logging time for {timelog.ticket}: {timelog.description} ({timelog.date}) ({timelog.time})")
         tempo_driver.add_timelog(timelog)
 
 
@@ -41,8 +40,8 @@ def group_timelogs(timelogs, logf):
     """Group multiple timelogs with same ticket, description and date"""
     cache = {}
     for timelog in timelogs:
-        key = "{}:{}:{}".format(timelog.ticket, timelog.description, timelog.date.date())
-        logf("Found worklog {}: {} ({}) ({})".format(timelog.ticket, timelog.description, timelog.date, timelog.time))
+        key = f"{timelog.ticket}:{timelog.description}:{timelog.date.date()}"
+        logf(f"Found worklog {timelog.ticket}: {timelog.description} ({timelog.date}) ({timelog.time})")
         if key not in cache:
             cache[key] = timelog
         else:
@@ -50,7 +49,7 @@ def group_timelogs(timelogs, logf):
 
     logf("\n---\n")
     for timelog in cache.values():
-        logf("Grouped worklog {}: {} ({}) ({})".format(timelog.ticket, timelog.description, timelog.date, timelog.time))
+        logf(f"Grouped worklog {timelog.ticket}: {timelog.description} ({timelog.date}) ({timelog.time})")
 
     return cache.values()
 

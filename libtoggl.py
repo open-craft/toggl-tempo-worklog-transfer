@@ -3,12 +3,11 @@ from datetime import UTC, datetime
 
 import requests
 
-
 ISSUE_REGEX = re.compile(r"[A-Z]{2,7}-\d{1,6}")
 TOGGL_TIMELOGS_URL = "https://api.track.toggl.com/api/v9/me/time_entries"
 
 
-class Timelog(object):
+class Timelog:
     def __init__(self, ticket, date, time, description, ff_time, dd_time):
         self.ticket = ticket
         self.date = date
@@ -62,7 +61,7 @@ class TogglTimesheets:
             if possible:
                 # TODO Dividing to multiple tickets
                 ticket = possible[0]
-                desc = re.sub(r"\[?%s\]?" % ticket, "", raw["description"])
+                desc = re.sub(rf"\[?{ticket}\]?", "", raw["description"])
                 raw["description"] = desc.strip()
 
         if "description" not in raw:
@@ -91,8 +90,8 @@ class TogglTimesheets:
         raw_logs = self._get_raw_timelogs(start_date=start_date_str, end_date=end_date_str)
 
         result = {
-            "complete": list(),
-            "incomplete": list(),
+            "complete": [],
+            "incomplete": [],
         }
         for item in raw_logs:
             if "stop" not in item:

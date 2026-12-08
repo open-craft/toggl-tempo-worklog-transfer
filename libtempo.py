@@ -1,6 +1,6 @@
 import json
-import requests
 
+import requests
 
 ENDPOINTS = {
     "login": "/rest/gadget/1.0/login",
@@ -54,9 +54,9 @@ class JiraTempoTimelogsDriver:
 
         output = ""
         if hours:
-            output += "{}h".format(hours)
+            output += f"{hours}h"
         if minutes:
-            output += " {}m".format(minutes)
+            output += f" {minutes}m"
         return output
 
     def get_remaining_estimate(self, timelog):
@@ -68,7 +68,7 @@ class JiraTempoTimelogsDriver:
             ticket=timelog.ticket,
             today=timelog.date.strftime("%Y-%m-%d"),
             # Then we have this ugly thing here
-            duration="{}m".format(int(timelog.time.seconds / 60)),
+            duration=f"{int(timelog.time.seconds / 60)}m",
             username=self.username,
         )
 
